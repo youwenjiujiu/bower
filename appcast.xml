@@ -5,5 +5,13 @@
     <link>https://youwenjiujiu.github.io/bower/appcast.xml</link>
     <description>Updates for Bower.</description>
     <language>en</language>
+    <item>
+      <title>Bower 1.0.1</title>
+      <pubDate>Wed, 09 Dec 2026 06:41:16 GMT</pubDate>
+      <sparkle:version>202612091439</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/youwenjiujiu/bower/releases/download/v1.0.1/Bower-1.0.1.zip" type="application/octet-stream" sparkle:edSignature="bxYzdt6uwHNwpVRjp8B1SQtTTWs9jKNhV16u1y9vxCJvB61ZavZal9hIiKK/ijn8/6MBq0+KXPE3Cn7Em5bvAg==" length="5108383"/>
+    </item>
   </channel>
 </rss>
