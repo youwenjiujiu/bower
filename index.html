@@ -26,8 +26,8 @@
   .bird { position: absolute; left: 36px; top: 148px; width: 150px; height: 130px; transform-origin: 50% 100%; overflow: visible; }
   .bird .head { transform-box: fill-box; transform-origin: 30% 90%; }
   .bird .wing { transform-box: fill-box; transform-origin: 85% 30%; }
-  .bird3d { position: absolute; left: -10px; top: 60px; width: 240px; height: 240px; pointer-events: none; }
-  .shade { position: absolute; left: 70px; top: 268px; width: 96px; height: 14px; border-radius: 50%;
+  .bird3d { position: absolute; left: 0; top: 0; width: 760px; height: 320px; pointer-events: none; }
+  .shade { position: absolute; left: 0; top: 0; width: 96px; height: 14px; border-radius: 50%;
            background: radial-gradient(closest-side, rgba(60, 40, 20, .28), transparent); transform-origin: 50% 50%; }
   .has3d .bird { visibility: hidden; }
 
@@ -50,7 +50,7 @@
 </style>
 
 <main>
-  <div class="frame" id="frame">
+  <div class="frame" id="frame" style="cursor: default">
     <div class="stage" id="stage">
       <div class="ground"></div>
       <svg class="bird" id="bird" viewBox="0 0 150 130">
@@ -83,105 +83,56 @@
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-const stage = document.getElementById('stage'), frame = document.getElementById('frame'), bird = document.getElementById('bird');
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Scale the fixed 760×320 stage to the frame.
+const stage = document.getElementById('stage'), frame = document.getElementById('frame'), svgBird = document.getElementById('bird');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fit = () => stage.style.transform = `scale(${frame.clientWidth / 760})`;
 addEventListener('resize', fit); fit();
 
 // The collection: mostly blues, as a bowerbird likes, sorted by colour into neat columns.
-const groups = [
-  ['#2a34a8', 'rgba(255,255,255,.55)', 6], ['#3b4be0', 'rgba(255,255,255,.6)', 6],
-  ['#7fa3ff', 'rgba(255,255,255,.75)', 3], ['#fffaf0', '#c9c0d8', 3], ['#f2a93b', 'rgba(255,255,255,.7)', 3],
-];
+const groups = [['#2a34a8', 'rgba(255,255,255,.55)'], ['#3b4be0', 'rgba(255,255,255,.6)'], ['#7fa3ff', 'rgba(255,255,255,.75)'],
+                ['#fffaf0', '#c9c0d8'], ['#f2a93b', 'rgba(255,255,255,.7)']];
+const files = [];
+groups.forEach(([c, l], col) => { for (let row = 0; row < 3; row++) files.push({ c, l, tx: 300 + col * 72, ty: 228 - row * 62 }); });
+files.forEach(f => {
+  f.el = document.createElement('div');
+  f.el.className = 'file'; f.el.innerHTML = '<i></i>';
+  f.el.style.setProperty('--c', f.c); f.el.style.setProperty('--l', f.l);
+  stage.insertBefore(f.el, svgBird);
+});
 let seed = 7;
 const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-const files = [];
-groups.forEach(([c, l, n]) => { for (let k = 0; k < n; k++) files.push({ c, l }); });
-files.forEach((f, i) => {
-  f.el = document.createElement('div');
-  f.el.className = 'file';
-  f.el.innerHTML = '<i></i>';
-  f.el.style.setProperty('--c', f.c); f.el.style.setProperty('--l', f.l);
-  stage.insertBefore(f.el, bird);
-  // tidy spot: columns by colour, three rows standing on the ground
-  const col = Math.floor(i / 3), row = i % 3;
-  f.tx = 250 + col * 64; f.ty = 228 - row * 62;
-});
 function scatter() {
   files.forEach(f => {
     let x, y;
-    do { x = 20 + rand() * 700; y = 10 + rand() * 210; } while (x < 210 && y > 120);
+    do { x = 30 + rand() * 690; y = 20 + rand() * 190; } while (x > 280 && x < 660 && y > 90);   // keep the shelf clear
     f.mx = x; f.my = y; f.mr = (rand() - .5) * 70;
   });
 }
 const at = (x, y, r = 0, s = 1) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
-
-let B3 = null;
-function hop(times = 1) {
-  if (B3) return B3.hop(times);
-  const k = [];
-  for (let n = 0; n < times; n++) k.push({ transform: 'translateY(0)' }, { transform: 'translateY(-16px) rotate(-4deg)' }, { transform: 'translateY(0) scaleY(.92)' });
-  k.push({ transform: 'none' });
-  return bird.animate(k, { duration: 380 * times, easing: 'ease-in-out' }).finished;
-}
-const head = bird.querySelector('.head'), wing = bird.querySelector('.wing');
-const peck = () => B3 ? B3.peck() : head.animate([{ transform: 'none' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-in-out' });
-const flap = () => B3 ? B3.flap() : wing.animate([{ transform: 'none' }, { transform: 'rotate(-28deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(-22deg)' }, { transform: 'none' }], { duration: 600, easing: 'ease-in-out' });
-
-let running = false, floats = [];
-async function play() {
-  if (running) return;
-  running = true;
-  scatter();
-  // the mess drops in
-  floats.forEach(a => a.cancel()); floats = [];
-  await Promise.all(files.map((f, i) => f.el.animate([
-    { transform: at(f.mx, f.my - 40, f.mr, .6), opacity: 0 },
-    { transform: at(f.mx, f.my, f.mr), opacity: 1 },
-  ], { duration: 420, delay: i * 18, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'both' }).finished));
-  // drifting while the bird looks
-  floats = files.map((f, i) => f.el.animate([
-    { transform: at(f.mx, f.my, f.mr) }, { transform: at(f.mx + 3, f.my - 4, f.mr + 4) }, { transform: at(f.mx, f.my, f.mr) },
-  ], { duration: 1800 + (i % 5) * 200, iterations: Infinity, easing: 'ease-in-out' }));
-  await wait(500);
-  await hop(2);
-  // one by one into place, in colour order
-  const flights = files.map((f, i) => (async () => {
-    await wait(i * 85);
-    if (i % 3 === 0) peck();
-    floats[i].cancel();
-    const midX = (f.mx + f.tx) / 2, midY = Math.min(f.my, f.ty) - 50;
-    await f.el.animate([
-      { transform: at(f.mx, f.my, f.mr) },
-      { transform: at(midX, midY, f.mr / 2, 1.08), offset: .5 },
-      { transform: at(f.tx, f.ty, 0, 1) },
-    ], { duration: 620, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished;
-    f.el.animate([{ transform: at(f.tx, f.ty, 0, 1) }, { transform: at(f.tx, f.ty + 2, 0, 1.06) }, { transform: at(f.tx, f.ty, 0, 1) }],
-      { duration: 220, easing: 'ease-out', fill: 'forwards' });
-  })());
-  await Promise.all(flights);
-  await wait(150);
-  flap(); await hop(1);
-  running = false;
+const stop = f => f.el.getAnimations().forEach(a => a.cancel());
+function drift(f, i) {
+  return f.el.animate([{ transform: at(f.mx, f.my, f.mr) }, { transform: at(f.mx + 3, f.my - 5, f.mr + 4) }, { transform: at(f.mx, f.my, f.mr) }],
+    { duration: 1800 + (i % 5) * 230, iterations: Infinity, easing: 'ease-in-out' });
 }
 
-// ---- the 3D bowerbird ----
-function makeBird3D() {
+// ---------------- the 3D bowerbird ----------------
+const PX = 40;                                     // stage pixels per world unit (orthographic camera)
+const toWorld = (x, y) => new THREE.Vector3((x - 380) / PX, (160 - y) / PX, 0);
+const toStage = v => ({ x: v.x * PX + 380, y: 160 - v.y * PX });
+const GROUND = (160 - 276) / PX;
+
+function makeBird() {
   const canvas = document.getElementById('bird3d'), shade = document.getElementById('shade');
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
-  R.outputColorSpace = THREE.SRGBColorSpace;
-  const size = () => { R.setPixelRatio(devicePixelRatio * frame.clientWidth / 760); R.setSize(240, 240, false); };
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.outputColorSpace = THREE.SRGBColorSpace;
+  const size = () => { R.setPixelRatio(devicePixelRatio * frame.clientWidth / 760); R.setSize(760, 320, false); };
   size(); addEventListener('resize', size);
-
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
   scene.environmentIntensity = .4;
-  const cam = new THREE.OrthographicCamera(-3, 3, 3, -3, .1, 50);
-  cam.position.set(0, 1.2, 10); cam.lookAt(0, 0, 0);
+  const cam = new THREE.OrthographicCamera(-9.5, 9.5, 4, -4, .1, 50); cam.position.set(0, 0, 20); cam.lookAt(0, 0, 0);
   scene.add(new THREE.HemisphereLight(0xfff4e2, 0xb9a585, 1.3));
   const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(3, 5, 6); scene.add(key);
   const rim = new THREE.DirectionalLight(0xa8b8ff, 1.6); rim.position.set(-5, 3, -4); scene.add(rim);
@@ -195,9 +146,8 @@ function makeBird3D() {
   const legM = new THREE.MeshStandardMaterial({ color: 0x4a3b30, roughness: .7 });
   const ball = (r, m, sx = 1, sy = 1, sz = 1) => { const g = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), m); g.scale.set(sx, sy, sz); return g; };
 
-  const bird = new THREE.Group(); scene.add(bird);
-  bird.rotation.y = -.5;
-  const feet = new THREE.Group(); feet.position.y = -2.4; bird.add(feet);   // squashes about the feet
+  const bird = new THREE.Group(); bird.scale.setScalar(.62); scene.add(bird);
+  const feet = new THREE.Group(); feet.position.y = -2.4; bird.add(feet);       // squashes about the feet
   const body = new THREE.Group(); body.position.y = 2.4; feet.add(body);
   const torso = ball(1, blue, 1.25, .95, .92); torso.position.set(0, -.6, 0); torso.rotation.z = .18; body.add(torso);
   const tail = new THREE.Mesh(new THREE.ConeGeometry(.42, 1.4, 4, 1), dark);
@@ -212,6 +162,7 @@ function makeBird3D() {
   head.add(ball(.62, blue));
   const beak = new THREE.Mesh(new THREE.ConeGeometry(.21, .75, 32), beakM);
   beak.rotation.z = -Math.PI / 2; beak.position.set(.9, -.06, 0); head.add(beak);
+  const tip = new THREE.Object3D(); tip.position.y = .36; beak.add(tip);
   const eyes = [1, -1].map(side => {
     const e = new THREE.Group(); e.position.set(.3, .16, .48 * side); e.lookAt(new THREE.Vector3(.9, .25, 1.6 * side));
     e.add(ball(.17, white)); const pupil = ball(.1, black); pupil.position.z = .1; e.add(pupil); head.add(e); return e;
@@ -221,42 +172,115 @@ function makeBird3D() {
     const toe = new THREE.Mesh(new THREE.CapsuleGeometry(.055, .34, 4, 8), legM); toe.rotation.z = Math.PI / 2; toe.position.set(x + .14, -2.38, z); body.add(toe);
   });
 
-  // moves: hop, peck, flap, each a short tween; the idle life (breathing, looking, blinking) runs underneath
+  const REST = GROUND + 2.4 * .62;                 // bird.y when standing on the ground
+  bird.position.set(toWorld(150, 0).x, REST, 0);
+  let face = 1, flying = false, squash = 0, peckA = 0, flapA = 0, carried = null;
   const tweens = new Set();
   const tween = (dur, fn) => new Promise(res => tweens.add({ t0: performance.now(), dur, fn, res }));
-  let hopY = 0, squash = 0, peckA = 0, flapA = 0;
-  async function hopB(times = 1) {
-    for (let n = 0; n < times; n++) await tween(420, p => {
-      squash = p < .15 ? .12 * Math.sin(Math.PI * p / .15) : p > .85 ? .12 * Math.sin(Math.PI * (p - .85) / .15) : 0;
-      hopY = p > .15 && p < .85 ? .6 * Math.sin(Math.PI * (p - .15) / .7) : 0;
-      flapA = hopY > 0 ? .5 * Math.sin(Math.PI * (p - .15) / .7) : 0;
-    });
+  const tipNow = () => { bird.updateMatrixWorld(true); return tip.getWorldPosition(new THREE.Vector3()); };
+  function tipOffset(dir) {                          // beak tip relative to the bird, facing dir, head level
+    const keep = [bird.rotation.y, neck.rotation.z, neck.rotation.y, head.rotation.x];
+    bird.rotation.y = dir > 0 ? -.5 : Math.PI + .5; neck.rotation.set(0, 0, 0); head.rotation.x = 0;
+    const off = tipNow().sub(bird.position);
+    [bird.rotation.y, neck.rotation.z, neck.rotation.y, head.rotation.x] = keep;
+    return off;
   }
-  const peckB = () => tween(280, p => peckA = .6 * Math.sin(Math.PI * p));
-  const flapB = () => tween(650, p => flapA = 1.1 * Math.abs(Math.sin(p * 2 * Math.PI)) * (1 - .3 * p));
+  // fly (or hop, if it's a short way along the ground) so the beak tip ends at stage point p
+  async function goTip(px, py) {
+    const dir = px >= toStage(tipNow()).x ? 1 : -1;
+    face = dir;
+    const to = toWorld(px, py).sub(tipOffset(dir));
+    to.y = Math.max(REST, to.y); to.z = 0;
+    const from = bird.position.clone(), dist = from.distanceTo(to);
+    const onGround = from.y <= REST + .01 && to.y <= REST + .01;
+    const lift = onGround && dist < 3 ? .45 : .8 + dist * .12;
+    flying = true;
+    await tween(260 + dist * 42, p => {
+      const e = p < .5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      bird.position.lerpVectors(from, to, e);
+      bird.position.y += lift * Math.sin(Math.PI * e);
+    });
+    flying = false;
+    if (bird.position.y <= REST + .01) await tween(140, p => squash = .12 * Math.sin(Math.PI * p));
+  }
+  const peck = () => tween(240, p => peckA = .5 * Math.sin(Math.PI * p));
+  const flap = () => tween(650, p => flapA = 1.1 * Math.abs(Math.sin(p * 2 * Math.PI)) * (1 - .3 * p));
+  async function hop(times = 1) {
+    for (let n = 0; n < times; n++) {
+      const y0 = bird.position.y;
+      await tween(420, p => {
+        squash = p < .15 ? .12 * Math.sin(Math.PI * p / .15) : p > .85 ? .12 * Math.sin(Math.PI * (p - .85) / .15) : 0;
+        const h = p > .15 && p < .85 ? Math.sin(Math.PI * (p - .15) / .7) : 0;
+        bird.position.y = y0 + .6 * h; flapA = .6 * h;
+      });
+    }
+  }
 
   const t0 = performance.now();
   (function loop(now) {
     for (const tw of tweens) { const p = Math.min(1, (now - tw.t0) / tw.dur); tw.fn(p); if (p >= 1) { tweens.delete(tw); tw.res(); } }
     const t = (now - t0) / 1000;
-    bird.position.y = hopY;
+    const want = face > 0 ? -.5 : Math.PI + .5;
+    bird.rotation.y += (want - bird.rotation.y) * .22;
+    if (flying) flapA = .95 * Math.abs(Math.sin(t * 26));
+    else if (!tweens.size) flapA *= .8;
+    bird.rotation.z = flying ? .1 * face : 0;
     feet.scale.set(1 + squash * .5, 1 - squash + .012 * Math.sin(t * 2.6), 1 + squash * .5);
-    neck.rotation.z = -peckA + .05 * Math.sin(t * 1.3);
-    neck.rotation.y = .28 * Math.sin(t * .7) * Math.sin(t * .23);
-    head.rotation.x = .12 * Math.sin(t * .9);
-    const blink = (t % 3.7) < .12 ? .12 : 1;
-    eyes.forEach(e => e.scale.y = blink);
+    neck.rotation.z = -peckA + (carried ? -.08 : .05 * Math.sin(t * 1.3));
+    neck.rotation.y = carried || flying ? 0 : .28 * Math.sin(t * .7) * Math.sin(t * .23);
+    head.rotation.x = flying ? 0 : .12 * Math.sin(t * .9);
+    eyes.forEach(e => e.scale.y = (t % 3.7) < .12 ? .12 : 1);
     wings.forEach(({ pivot, side }) => pivot.rotation.x = -side * flapA);
-    shade.style.transform = `scale(${1 - hopY * .45})`; shade.style.opacity = 1 - hopY * .6;
+    const s = toStage(new THREE.Vector3(bird.position.x, GROUND, 0)), up = (bird.position.y - REST) * PX;
+    shade.style.transform = `translate(${s.x - 48}px, 268px) scale(${Math.max(.3, 1 - up / 160)})`;
+    shade.style.opacity = Math.max(.2, 1 - up / 140);
+    if (carried) {                                  // the file hangs from the beak by its top edge
+      const p = toStage(tipNow());
+      carried.el.style.transform = at(p.x - 19, p.y - 3, 4 * Math.sin(t * 9), .92);
+    }
     R.render(scene, cam);
     requestAnimationFrame(loop);
   })(t0);
 
   canvas.hidden = false; shade.hidden = false; stage.classList.add('has3d');
-  return { hop: hopB, peck: peckB, flap: flapB };
+  return { goTip, peck, flap, hop, carry: f => carried = f, look: d => face = d };
 }
-try { B3 = makeBird3D(); } catch (e) { B3 = null; }
 
-if (reduce) files.forEach(f => f.el.style.transform = at(f.tx, f.ty));
-else { play(); frame.addEventListener('click', play); }
+// ---------------- the show ----------------
+async function show(B) {
+  scatter();
+  await Promise.all(files.map((f, i) => f.el.animate([
+    { transform: at(f.mx, f.my - 40, f.mr, .6), opacity: 0 }, { transform: at(f.mx, f.my, f.mr), opacity: 1 },
+  ], { duration: 420, delay: i * 22, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'both' }).finished));
+  for (;;) {
+    files.forEach((f, i) => { stop(f); f.el.style.opacity = 1; drift(f, i); });
+    await B.hop(2);
+    for (const f of files) {
+      await B.goTip(f.mx + 19, f.my + 2);         // fly to it
+      await B.peck();
+      stop(f); B.carry(f);                         // pick it up
+      await B.goTip(f.tx + 19, f.ty + 2);         // and take it to its place
+      B.carry(null);
+      const from = f.el.style.transform;
+      f.el.animate([{ transform: from }, { transform: at(f.tx, f.ty, 0, 1.05), offset: .6 }, { transform: at(f.tx, f.ty) }],
+        { duration: 260, easing: 'ease-out', fill: 'forwards' });
+      await B.peck();
+    }
+    await B.goTip(190, 400);                  // back down to the ground, turn to admire it, celebrate
+    B.look(1); await wait(300);
+    await B.flap(); await B.hop(2);
+    await wait(2600);
+    // a gust: everything blows about again
+    scatter();
+    await Promise.all(files.map((f, i) => { stop(f); return f.el.animate([
+      { transform: at(f.tx, f.ty) }, { transform: at((f.tx + f.mx) / 2, Math.min(f.ty, f.my) - 60, f.mr * 2, 1.05), offset: .5 },
+      { transform: at(f.mx, f.my, f.mr) }], { duration: 700, delay: i * 30, easing: 'cubic-bezier(.3,.6,.3,1)', fill: 'both' }).finished; }));
+    await wait(400);
+  }
+}
+
+let B = null;
+try { if (!reduce) B = makeBird(); } catch (e) { B = null; }
+if (B) show(B);
+else files.forEach(f => f.el.style.transform = at(f.tx, f.ty));   // no motion (or no 3D): the tidy shelf, the flat bird
 </script>
