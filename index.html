@@ -5,17 +5,157 @@
 <title>Bower</title>
 <link rel="icon" href="icon.png">
 <style>
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font: 15px -apple-system, system-ui, sans-serif; background: #f5f5f7; color: #1d1d1f; text-align: center; }
-  img { width: 128px; height: 128px; }
-  h1 { margin: 12px 0 28px; font-size: 32px; font-weight: 600; }
-  a { display: inline-block; padding: 12px 28px; border-radius: 999px; background: #0071e3; color: #fff; text-decoration: none; font-size: 17px; font-weight: 500; }
-  a:hover { background: #0077ed; }
-  p { margin: 16px 0 0; color: #86868b; font-size: 13px; }
-  @media (prefers-color-scheme: dark) { body { background: #000; color: #f5f5f7; } }
+  :root { --cream: #f4ecdc; --ink: #1f2240; --blue: #3b4be0; --blue-d: #2a34a8; --orange: #f2a93b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--cream); color: var(--ink);
+         font: 15px -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+  main { width: 100%; display: flex; flex-direction: column; align-items: center; padding: 40px 0 56px; }
+
+  .frame { width: min(760px, 94vw); aspect-ratio: 760 / 320; position: relative; cursor: pointer; }
+  .stage { position: absolute; left: 0; top: 0; width: 760px; height: 320px; transform-origin: 0 0; }
+  .ground { position: absolute; left: 20px; right: 20px; top: 276px; height: 3px; border-radius: 2px; background: #4a3b30; opacity: .85; }
+
+  .file { position: absolute; left: 0; top: 0; width: 38px; height: 46px; filter: drop-shadow(0 3px 4px rgba(40, 30, 20, .18)); will-change: transform; }
+  .file i { position: absolute; inset: 0; border-radius: 6px; background: var(--c);
+            clip-path: polygon(0 0, 66% 0, 100% 27%, 100% 100%, 0 100%); }
+  .file i::before { content: ""; position: absolute; right: 0; top: 0; width: 34%; height: 27%;
+                    background: rgba(0, 0, 0, .18); clip-path: polygon(0 0, 0 100%, 100% 100%); }
+  .file i::after { content: ""; position: absolute; left: 7px; right: 9px; top: 20px; height: 3px; border-radius: 2px;
+                   background: var(--l); box-shadow: 0 7px 0 var(--l), -0px 14px 0 var(--l); width: 18px; }
+
+  .bird { position: absolute; left: 36px; top: 148px; width: 150px; height: 130px; transform-origin: 50% 100%; overflow: visible; }
+  .bird .head { transform-box: fill-box; transform-origin: 30% 90%; }
+  .bird .wing { transform-box: fill-box; transform-origin: 85% 30%; }
+
+  h1 { margin: 30px 0 8px; font: 600 54px/1 "New York", "Iowan Old Style", Georgia, serif; letter-spacing: -.5px; }
+  .tag { margin: 0 0 30px; font-size: 17px; color: #5b5568; }
+
+  .dl { display: inline-flex; align-items: center; gap: 10px; padding: 14px 30px 14px 22px; border-radius: 999px;
+        background: var(--blue); color: #fff; text-decoration: none; font-size: 17px; font-weight: 600;
+        box-shadow: 0 6px 18px rgba(59, 75, 224, .35); transition: transform .2s cubic-bezier(.3,.7,.3,1), box-shadow .2s, background .2s; }
+  .dl:hover { background: #4655ee; transform: translateY(-2px); box-shadow: 0 10px 24px rgba(59, 75, 224, .4); }
+  .dl:active { transform: translateY(0) scale(.97); transition-duration: .08s; }
+  .dl svg { width: 26px; height: 22px; overflow: visible; }
+  .dl:hover svg { animation: hop .5s cubic-bezier(.3,.7,.3,1); }
+  @keyframes hop { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-6px) rotate(-6deg) } 70% { transform: translateY(0) scaleY(.9) } }
+  .meta { margin-top: 16px; font-size: 13px; color: #8a8295; }
+
+  .rise { opacity: 0; transform: translateY(10px); animation: rise .7s cubic-bezier(.2,.7,.2,1) forwards; }
+  @keyframes rise { to { opacity: 1; transform: none } }
+  @media (prefers-reduced-motion: reduce) { .rise { animation: none; opacity: 1; transform: none } .dl:hover svg { animation: none } }
 </style>
+
 <main>
-  <img src="icon.png" alt="">
-  <h1>Bower</h1>
-  <a href="https://github.com/youwenjiujiu/bower/releases/latest/download/Bower.dmg">下载 Mac 版</a>
-  <p>打开后把 Bower 拖进「应用程序」</p>
+  <div class="frame" id="frame" title="">
+    <div class="stage" id="stage">
+      <div class="ground"></div>
+      <svg class="bird" id="bird" viewBox="0 0 150 130">
+        <g class="legs" stroke="#4a3b30" stroke-width="4" stroke-linecap="round"><path d="M66 100v28M80 100v28"/></g>
+        <path class="tail" d="M8 70l40-8 4 22-40 10z" fill="var(--blue-d)"/>
+        <ellipse cx="72" cy="80" rx="38" ry="30" fill="var(--blue)"/>
+        <path class="wing" d="M44 64h52l-12 30H58z" fill="var(--blue-d)"/>
+        <g class="head">
+          <circle cx="104" cy="44" r="22" fill="var(--blue)"/>
+          <path d="M122 38l22 8-22 6z" fill="var(--orange)"/>
+          <circle cx="110" cy="40" r="7" fill="#fff"/><circle cx="112" cy="40" r="3.6" fill="#11132b"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <h1 class="rise" style="animation-delay:.1s">Bower</h1>
+  <p class="tag rise" style="animation-delay:.2s">像园丁鸟一样，把桌面摆得整整齐齐</p>
+  <a class="dl rise" style="animation-delay:.3s" href="https://github.com/youwenjiujiu/bower/releases/latest/download/Bower.dmg">
+    <svg viewBox="0 0 26 22"><ellipse cx="11" cy="14" rx="8" ry="6" fill="#fff"/><circle cx="18" cy="8" r="5" fill="#fff"/><path d="M22 7l4 1.6-4 1.2z" fill="var(--orange)"/><circle cx="19.2" cy="7.4" r="1.2" fill="var(--blue)"/></svg>
+    下载 Mac 版
+  </a>
+  <p class="meta rise" style="animation-delay:.4s">macOS 14 及以上 · Apple 芯片和 Intel · 自动更新</p>
 </main>
+
+<script>
+const stage = document.getElementById('stage'), frame = document.getElementById('frame'), bird = document.getElementById('bird');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Scale the fixed 760×320 stage to the frame.
+const fit = () => stage.style.transform = `scale(${frame.clientWidth / 760})`;
+addEventListener('resize', fit); fit();
+
+// The collection: mostly blues, as a bowerbird likes, sorted by colour into neat columns.
+const groups = [
+  ['#2a34a8', 'rgba(255,255,255,.55)', 6], ['#3b4be0', 'rgba(255,255,255,.6)', 6],
+  ['#7fa3ff', 'rgba(255,255,255,.75)', 3], ['#fffaf0', '#c9c0d8', 3], ['#f2a93b', 'rgba(255,255,255,.7)', 3],
+];
+let seed = 7;
+const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+const files = [];
+groups.forEach(([c, l, n]) => { for (let k = 0; k < n; k++) files.push({ c, l }); });
+files.forEach((f, i) => {
+  f.el = document.createElement('div');
+  f.el.className = 'file';
+  f.el.innerHTML = '<i></i>';
+  f.el.style.setProperty('--c', f.c); f.el.style.setProperty('--l', f.l);
+  stage.insertBefore(f.el, bird);
+  // tidy spot: columns by colour, three rows standing on the ground
+  const col = Math.floor(i / 3), row = i % 3;
+  f.tx = 250 + col * 64; f.ty = 228 - row * 62;
+});
+function scatter() {
+  files.forEach(f => {
+    let x, y;
+    do { x = 20 + rand() * 700; y = 10 + rand() * 210; } while (x < 210 && y > 120);
+    f.mx = x; f.my = y; f.mr = (rand() - .5) * 70;
+  });
+}
+const at = (x, y, r = 0, s = 1) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function hop(times = 1) {
+  const k = [];
+  for (let n = 0; n < times; n++) k.push({ transform: 'translateY(0)' }, { transform: 'translateY(-16px) rotate(-4deg)' }, { transform: 'translateY(0) scaleY(.92)' });
+  k.push({ transform: 'none' });
+  return bird.animate(k, { duration: 380 * times, easing: 'ease-in-out' }).finished;
+}
+const head = bird.querySelector('.head'), wing = bird.querySelector('.wing');
+const peck = () => head.animate([{ transform: 'none' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-in-out' });
+const flap = () => wing.animate([{ transform: 'none' }, { transform: 'rotate(-28deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(-22deg)' }, { transform: 'none' }], { duration: 600, easing: 'ease-in-out' });
+
+let running = false, floats = [];
+async function play() {
+  if (running) return;
+  running = true;
+  scatter();
+  // the mess drops in
+  floats.forEach(a => a.cancel()); floats = [];
+  await Promise.all(files.map((f, i) => f.el.animate([
+    { transform: at(f.mx, f.my - 40, f.mr, .6), opacity: 0 },
+    { transform: at(f.mx, f.my, f.mr), opacity: 1 },
+  ], { duration: 420, delay: i * 18, easing: 'cubic-bezier(.3,1.4,.5,1)', fill: 'both' }).finished));
+  // drifting while the bird looks
+  floats = files.map((f, i) => f.el.animate([
+    { transform: at(f.mx, f.my, f.mr) }, { transform: at(f.mx + 3, f.my - 4, f.mr + 4) }, { transform: at(f.mx, f.my, f.mr) },
+  ], { duration: 1800 + (i % 5) * 200, iterations: Infinity, easing: 'ease-in-out' }));
+  await wait(500);
+  await hop(2);
+  // one by one into place, in colour order
+  const flights = files.map((f, i) => (async () => {
+    await wait(i * 85);
+    if (i % 3 === 0) peck();
+    floats[i].cancel();
+    const midX = (f.mx + f.tx) / 2, midY = Math.min(f.my, f.ty) - 50;
+    await f.el.animate([
+      { transform: at(f.mx, f.my, f.mr) },
+      { transform: at(midX, midY, f.mr / 2, 1.08), offset: .5 },
+      { transform: at(f.tx, f.ty, 0, 1) },
+    ], { duration: 620, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished;
+    f.el.animate([{ transform: at(f.tx, f.ty, 0, 1) }, { transform: at(f.tx, f.ty + 2, 0, 1.06) }, { transform: at(f.tx, f.ty, 0, 1) }],
+      { duration: 220, easing: 'ease-out', fill: 'forwards' });
+  })());
+  await Promise.all(flights);
+  await wait(150);
+  flap(); await hop(1);
+  running = false;
+}
+
+if (reduce) files.forEach(f => f.el.style.transform = at(f.tx, f.ty));
+else { play(); frame.addEventListener('click', play); }
+</script>
