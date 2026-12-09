@@ -26,6 +26,10 @@
   .bird { position: absolute; left: 36px; top: 148px; width: 150px; height: 130px; transform-origin: 50% 100%; overflow: visible; }
   .bird .head { transform-box: fill-box; transform-origin: 30% 90%; }
   .bird .wing { transform-box: fill-box; transform-origin: 85% 30%; }
+  .bird3d { position: absolute; left: -10px; top: 60px; width: 240px; height: 240px; pointer-events: none; }
+  .shade { position: absolute; left: 70px; top: 268px; width: 96px; height: 14px; border-radius: 50%;
+           background: radial-gradient(closest-side, rgba(60, 40, 20, .28), transparent); transform-origin: 50% 50%; }
+  .has3d .bird { visibility: hidden; }
 
   h1 { margin: 30px 0 8px; font: 600 54px/1 "New York", "Iowan Old Style", Georgia, serif; letter-spacing: -.5px; }
   .tag { margin: 0 0 30px; font-size: 17px; color: #5b5568; }
@@ -60,6 +64,8 @@
           <circle cx="110" cy="40" r="7" fill="#fff"/><circle cx="112" cy="40" r="3.6" fill="#11132b"/>
         </g>
       </svg>
+      <div class="shade" id="shade" hidden></div>
+      <canvas class="bird3d" id="bird3d" hidden></canvas>
     </div>
   </div>
 
@@ -72,7 +78,11 @@
   <p class="meta rise" style="animation-delay:.4s">macOS 14 or later · Apple silicon and Intel · Updates itself</p>
 </main>
 
-<script>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const stage = document.getElementById('stage'), frame = document.getElementById('frame'), bird = document.getElementById('bird');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -109,15 +119,17 @@ function scatter() {
 const at = (x, y, r = 0, s = 1) => `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+let B3 = null;
 function hop(times = 1) {
+  if (B3) return B3.hop(times);
   const k = [];
   for (let n = 0; n < times; n++) k.push({ transform: 'translateY(0)' }, { transform: 'translateY(-16px) rotate(-4deg)' }, { transform: 'translateY(0) scaleY(.92)' });
   k.push({ transform: 'none' });
   return bird.animate(k, { duration: 380 * times, easing: 'ease-in-out' }).finished;
 }
 const head = bird.querySelector('.head'), wing = bird.querySelector('.wing');
-const peck = () => head.animate([{ transform: 'none' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-in-out' });
-const flap = () => wing.animate([{ transform: 'none' }, { transform: 'rotate(-28deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(-22deg)' }, { transform: 'none' }], { duration: 600, easing: 'ease-in-out' });
+const peck = () => B3 ? B3.peck() : head.animate([{ transform: 'none' }, { transform: 'rotate(14deg)' }, { transform: 'none' }], { duration: 260, easing: 'ease-in-out' });
+const flap = () => B3 ? B3.flap() : wing.animate([{ transform: 'none' }, { transform: 'rotate(-28deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(-22deg)' }, { transform: 'none' }], { duration: 600, easing: 'ease-in-out' });
 
 let running = false, floats = [];
 async function play() {
@@ -155,6 +167,95 @@ async function play() {
   flap(); await hop(1);
   running = false;
 }
+
+// ---- the 3D bowerbird ----
+function makeBird3D() {
+  const canvas = document.getElementById('bird3d'), shade = document.getElementById('shade');
+  const R = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+  R.outputColorSpace = THREE.SRGBColorSpace;
+  const size = () => { R.setPixelRatio(devicePixelRatio * frame.clientWidth / 760); R.setSize(240, 240, false); };
+  size(); addEventListener('resize', size);
+
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .04).texture;
+  scene.environmentIntensity = .4;
+  const cam = new THREE.OrthographicCamera(-3, 3, 3, -3, .1, 50);
+  cam.position.set(0, 1.2, 10); cam.lookAt(0, 0, 0);
+  scene.add(new THREE.HemisphereLight(0xfff4e2, 0xb9a585, 1.3));
+  const key = new THREE.DirectionalLight(0xfff0dc, 2.4); key.position.set(3, 5, 6); scene.add(key);
+  const rim = new THREE.DirectionalLight(0xa8b8ff, 1.6); rim.position.set(-5, 3, -4); scene.add(rim);
+
+  const satin = c => new THREE.MeshPhysicalMaterial({ color: c, roughness: .38, clearcoat: .9, clearcoatRoughness: .22,
+    sheen: .35, sheenRoughness: .4, sheenColor: new THREE.Color(0x6f82ff) });
+  const blue = satin(0x2f3fd8), dark = satin(0x1f2894);
+  const beakM = new THREE.MeshPhysicalMaterial({ color: 0xf2a93b, roughness: .35, clearcoat: .6 });
+  const white = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .15, clearcoat: 1 });
+  const black = new THREE.MeshPhysicalMaterial({ color: 0x0d0f24, roughness: .05, clearcoat: 1 });
+  const legM = new THREE.MeshStandardMaterial({ color: 0x4a3b30, roughness: .7 });
+  const ball = (r, m, sx = 1, sy = 1, sz = 1) => { const g = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), m); g.scale.set(sx, sy, sz); return g; };
+
+  const bird = new THREE.Group(); scene.add(bird);
+  bird.rotation.y = -.5;
+  const feet = new THREE.Group(); feet.position.y = -2.4; bird.add(feet);   // squashes about the feet
+  const body = new THREE.Group(); body.position.y = 2.4; feet.add(body);
+  const torso = ball(1, blue, 1.25, .95, .92); torso.position.set(0, -.6, 0); torso.rotation.z = .18; body.add(torso);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(.42, 1.4, 4, 1), dark);
+  tail.scale.set(1, 1, .3); tail.rotation.set(0, 0, Math.PI / 2 - .22); tail.position.set(-1.75, -.55, 0); body.add(tail);
+  const wings = [1, -1].map(side => {
+    const pivot = new THREE.Group(); pivot.position.set(.35, -.2, .66 * side);
+    const w = ball(1, dark, .95, .5, .14); w.position.set(-.55, -.32, 0); w.rotation.z = .3; pivot.add(w);
+    body.add(pivot); return { pivot, side };
+  });
+  const neck = new THREE.Group(); neck.position.set(.8, -.05, 0); body.add(neck);
+  const head = new THREE.Group(); head.position.set(.25, .45, 0); neck.add(head);
+  head.add(ball(.62, blue));
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(.21, .75, 32), beakM);
+  beak.rotation.z = -Math.PI / 2; beak.position.set(.9, -.06, 0); head.add(beak);
+  const eyes = [1, -1].map(side => {
+    const e = new THREE.Group(); e.position.set(.3, .16, .48 * side); e.lookAt(new THREE.Vector3(.9, .25, 1.6 * side));
+    e.add(ball(.17, white)); const pupil = ball(.1, black); pupil.position.z = .1; e.add(pupil); head.add(e); return e;
+  });
+  [[.05, .2], [.25, -.2]].forEach(([x, z]) => {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, .95, 12), legM); leg.position.set(x, -1.95, z); body.add(leg);
+    const toe = new THREE.Mesh(new THREE.CapsuleGeometry(.055, .34, 4, 8), legM); toe.rotation.z = Math.PI / 2; toe.position.set(x + .14, -2.38, z); body.add(toe);
+  });
+
+  // moves: hop, peck, flap, each a short tween; the idle life (breathing, looking, blinking) runs underneath
+  const tweens = new Set();
+  const tween = (dur, fn) => new Promise(res => tweens.add({ t0: performance.now(), dur, fn, res }));
+  let hopY = 0, squash = 0, peckA = 0, flapA = 0;
+  async function hopB(times = 1) {
+    for (let n = 0; n < times; n++) await tween(420, p => {
+      squash = p < .15 ? .12 * Math.sin(Math.PI * p / .15) : p > .85 ? .12 * Math.sin(Math.PI * (p - .85) / .15) : 0;
+      hopY = p > .15 && p < .85 ? .6 * Math.sin(Math.PI * (p - .15) / .7) : 0;
+      flapA = hopY > 0 ? .5 * Math.sin(Math.PI * (p - .15) / .7) : 0;
+    });
+  }
+  const peckB = () => tween(280, p => peckA = .6 * Math.sin(Math.PI * p));
+  const flapB = () => tween(650, p => flapA = 1.1 * Math.abs(Math.sin(p * 2 * Math.PI)) * (1 - .3 * p));
+
+  const t0 = performance.now();
+  (function loop(now) {
+    for (const tw of tweens) { const p = Math.min(1, (now - tw.t0) / tw.dur); tw.fn(p); if (p >= 1) { tweens.delete(tw); tw.res(); } }
+    const t = (now - t0) / 1000;
+    bird.position.y = hopY;
+    feet.scale.set(1 + squash * .5, 1 - squash + .012 * Math.sin(t * 2.6), 1 + squash * .5);
+    neck.rotation.z = -peckA + .05 * Math.sin(t * 1.3);
+    neck.rotation.y = .28 * Math.sin(t * .7) * Math.sin(t * .23);
+    head.rotation.x = .12 * Math.sin(t * .9);
+    const blink = (t % 3.7) < .12 ? .12 : 1;
+    eyes.forEach(e => e.scale.y = blink);
+    wings.forEach(({ pivot, side }) => pivot.rotation.x = -side * flapA);
+    shade.style.transform = `scale(${1 - hopY * .45})`; shade.style.opacity = 1 - hopY * .6;
+    R.render(scene, cam);
+    requestAnimationFrame(loop);
+  })(t0);
+
+  canvas.hidden = false; shade.hidden = false; stage.classList.add('has3d');
+  return { hop: hopB, peck: peckB, flap: flapB };
+}
+try { B3 = makeBird3D(); } catch (e) { B3 = null; }
 
 if (reduce) files.forEach(f => f.el.style.transform = at(f.tx, f.ty));
 else { play(); frame.addEventListener('click', play); }
